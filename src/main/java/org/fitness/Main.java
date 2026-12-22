@@ -16,15 +16,12 @@ public class Main {
 
         SwingUtilities.invokeLater(() -> {
 
-            // Repository
             FitnessRepository repository =
                     new FitnessRepositoryImpl();
 
-            // Service
             FitnessService service =
                     new FitnessServiceImpl(repository);
 
-            // View
             FitnessView view =
                     new FitnessView(service);
 
