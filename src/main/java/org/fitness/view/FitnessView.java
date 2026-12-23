@@ -1,15 +1,16 @@
 package org.fitness.view;
 
+import org.fitness.config.ApplicationVersion;
 import org.fitness.models.Failure;
 import org.fitness.models.SetEntry;
 import org.fitness.models.exercise.Exercise;
 import org.fitness.models.exercise.ExerciseType;
 import org.fitness.models.health.BodyCompositionEntry;
 import org.fitness.service.FitnessService;
+import org.fitness.view.components.WeightChartPanel;
 
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
-
 import java.awt.*;
 import java.io.UncheckedIOException;
 import java.time.LocalDate;
@@ -50,12 +51,13 @@ public class FitnessView extends JFrame {
 
     private final DefaultTableModel bodyTableModel;
     private final JTable bodyTable;
+    private final WeightChartPanel weightChartPanel;
 
     public FitnessView(FitnessService fitnessService) {
 
         this.fitnessService = Objects.requireNonNull(fitnessService);
 
-        setTitle("Fitness Tracker");
+        setTitle("Fitness Tracker v" + ApplicationVersion.getVersion());
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setSize(850, 750);
         setMinimumSize(new Dimension(650, 600));
@@ -76,7 +78,7 @@ public class FitnessView extends JFrame {
         failureRepetitionField = new JTextField();
 
         saveButton = new JButton("Save Entry");
-        refreshButton = new JButton("Refresh Entries");
+        refreshButton = new JButton("Refresh");
 
         entriesTableModel = createTableModel(
                 "Exercise",
@@ -88,13 +90,14 @@ public class FitnessView extends JFrame {
 
         entriesTable = new JTable(entriesTableModel);
         configureTable(entriesTable);
+        weightChartPanel = new WeightChartPanel();
 
         bodyDateField = new JTextField(LocalDate.now().toString());
         bodyWeightField = new JTextField();
         bodyFatField = new JTextField();
 
         saveBodyButton = new JButton("Save Body Composition");
-        refreshBodyButton = new JButton("Refresh Entries");
+        refreshBodyButton = new JButton("Refresh");
 
         bodyTableModel = createTableModel(
                 "Date",
@@ -140,7 +143,7 @@ public class FitnessView extends JFrame {
         JTabbedPane tabbedPane = new JTabbedPane();
 
         tabbedPane.addTab(
-                "Workout Tracker",
+                "Today's Workout Tracker",
                 createWorkoutPanel()
         );
 
@@ -330,8 +333,33 @@ public class FitnessView extends JFrame {
                 BorderLayout.SOUTH
         );
 
-        mainPanel.add(
+        JPanel chartPanel = new JPanel(new BorderLayout());
+
+        chartPanel.setBorder(
+                BorderFactory.createTitledBorder(
+                        "Body Weight - Last 14 Days"
+                )
+        );
+
+        chartPanel.add(
+                weightChartPanel,
+                BorderLayout.CENTER
+        );
+
+        JSplitPane splitPane = new JSplitPane(
+                JSplitPane.VERTICAL_SPLIT,
                 historyPanel,
+                chartPanel
+        );
+
+        splitPane.setResizeWeight(0.5);
+        splitPane.setDividerSize(8);
+
+        historyPanel.setMinimumSize(new Dimension(300, 120));
+        chartPanel.setMinimumSize(new Dimension(300, 160));
+
+        mainPanel.add(
+                splitPane,
                 BorderLayout.CENTER
         );
 
@@ -638,9 +666,7 @@ public class FitnessView extends JFrame {
 
             LocalDate startDate = today.minusDays(13);
 
-            bodyTableModel.setRowCount(0);
-
-            entries.stream()
+            List<BodyCompositionEntry> recentEntries = entries.stream()
                     .filter(entry -> {
 
                         LocalDate date = toLocalDate(
@@ -650,17 +676,25 @@ public class FitnessView extends JFrame {
                         return !date.isBefore(startDate)
                                 && !date.isAfter(today);
                     })
-                    .sorted((a, b) ->
-                            b.getDate().compareTo(a.getDate())
+                    .sorted(
+                            (a, b) -> a.getDate().compareTo(b.getDate())
                     )
-                    .forEach(entry -> {
+                    .toList();
 
-                        bodyTableModel.addRow(new Object[]{
-                                toLocalDate(entry.getDate()),
-                                entry.getWeightInLbs(),
-                                entry.getBodyFatPercentage()
-                        });
-                    });
+            bodyTableModel.setRowCount(0);
+
+            for (int i = recentEntries.size() - 1; i >= 0; i--) {
+
+                BodyCompositionEntry entry = recentEntries.get(i);
+
+                bodyTableModel.addRow(new Object[]{
+                        toLocalDate(entry.getDate()),
+                        entry.getWeightInLbs(),
+                        entry.getBodyFatPercentage()
+                });
+            }
+            
+            weightChartPanel.setEntries(recentEntries);
 
         } catch (Exception e) {
 

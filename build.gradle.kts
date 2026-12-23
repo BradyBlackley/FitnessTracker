@@ -3,7 +3,7 @@ plugins {
 }
 
 group = "org.example"
-version = "1.0-SNAPSHOT"
+version = "0.1.0"
 
 repositories {
     mavenCentral()
@@ -21,4 +21,12 @@ dependencies {
 
 tasks.test {
     useJUnitPlatform()
+}
+
+tasks.named<ProcessResources>("processResources") {
+    inputs.property("version", project.version)
+
+    filesMatching("version.properties") {
+        expand("version" to project.version)
+    }
 }
