@@ -4,6 +4,7 @@ import org.fitness.models.Failure;
 import org.fitness.models.SetEntry;
 import org.fitness.models.exercise.Exercise;
 import org.fitness.models.exercise.ExerciseType;
+import org.fitness.models.health.BodyCompositionEntry;
 import org.fitness.service.FitnessService;
 
 import javax.swing.*;
@@ -22,7 +23,6 @@ public class FitnessView extends JFrame {
 
     private final FitnessService fitnessService;
 
-    // Entry form components
     private final JTextField dateField;
     private final JComboBox<ExerciseType> muscleGroupComboBox;
     private final JComboBox<Exercise> exerciseComboBox;
@@ -37,10 +37,19 @@ public class FitnessView extends JFrame {
 
     private final JButton saveButton;
 
-    // Today's entries components
     private final DefaultTableModel entriesTableModel;
     private final JTable entriesTable;
     private final JButton refreshButton;
+
+    private final JTextField bodyDateField;
+    private final JTextField bodyWeightField;
+    private final JTextField bodyFatField;
+
+    private final JButton saveBodyButton;
+    private final JButton refreshBodyButton;
+
+    private final DefaultTableModel bodyTableModel;
+    private final JTable bodyTable;
 
     public FitnessView(FitnessService fitnessService) {
 
@@ -48,11 +57,10 @@ public class FitnessView extends JFrame {
 
         setTitle("Fitness Tracker");
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        setSize(800, 750);
+        setSize(850, 750);
         setMinimumSize(new Dimension(650, 600));
         setLocationRelativeTo(null);
 
-        // Initialize entry form components
         dateField = new JTextField(LocalDate.now().toString());
 
         muscleGroupComboBox = new JComboBox<>(ExerciseType.values());
@@ -68,63 +76,98 @@ public class FitnessView extends JFrame {
         failureRepetitionField = new JTextField();
 
         saveButton = new JButton("Save Entry");
+        refreshButton = new JButton("Refresh Entries");
 
-        // Initialize today's entries table
-        String[] columns = {
+        entriesTableModel = createTableModel(
                 "Exercise",
                 "Set",
                 "Reps",
                 "Weight",
                 "Failure"
-        };
-
-        entriesTableModel = new DefaultTableModel(columns, 0) {
-
-            @Override
-            public boolean isCellEditable(int row, int column) {
-                return false;
-            }
-        };
+        );
 
         entriesTable = new JTable(entriesTableModel);
-        entriesTable.setRowHeight(25);
-        entriesTable.setFillsViewportHeight(true);
+        configureTable(entriesTable);
 
-        refreshButton = new JButton("Refresh Entries");
+        bodyDateField = new JTextField(LocalDate.now().toString());
+        bodyWeightField = new JTextField();
+        bodyFatField = new JTextField();
 
-        // Initialize UI
+        saveBodyButton = new JButton("Save Body Composition");
+        refreshBodyButton = new JButton("Refresh Entries");
+
+        bodyTableModel = createTableModel(
+                "Date",
+                "Weight (lbs)",
+                "Body Fat (%)"
+        );
+
+        bodyTable = new JTable(bodyTableModel);
+        configureTable(bodyTable);
+
         initializeComponents();
         initializeListeners();
 
         updateExerciseOptions();
         updateFailureFields();
 
-        // Load previously saved entries
         loadTodaysEntries();
+        loadBodyCompositionEntries();
+    }
+
+    private DefaultTableModel createTableModel(String... columns) {
+
+        return new DefaultTableModel(columns, 0) {
+
+            @Override
+            public boolean isCellEditable(int row, int column) {
+                return false;
+            }
+        };
+    }
+
+    private void configureTable(JTable table) {
+
+        table.setRowHeight(25);
+        table.setFillsViewportHeight(true);
+        table.setSelectionMode(
+                ListSelectionModel.SINGLE_SELECTION
+        );
     }
 
     private void initializeComponents() {
 
-        // Main layout
+        JTabbedPane tabbedPane = new JTabbedPane();
+
+        tabbedPane.addTab(
+                "Workout Tracker",
+                createWorkoutPanel()
+        );
+
+        tabbedPane.addTab(
+                "Body Composition",
+                createBodyCompositionPanel()
+        );
+
+        add(tabbedPane);
+    }
+
+    private JPanel createWorkoutPanel() {
+
         JPanel mainPanel = new JPanel(new BorderLayout(10, 10));
 
         mainPanel.setBorder(
                 BorderFactory.createEmptyBorder(10, 10, 10, 10)
         );
 
-        // Entry form
         JPanel formPanel = new JPanel(new GridBagLayout());
 
         formPanel.setBorder(
                 BorderFactory.createTitledBorder("New Workout Entry")
         );
 
-        GridBagConstraints gbc = new GridBagConstraints();
+        GridBagConstraints gbc = createGridConstraints();
 
-        gbc.insets = new Insets(5, 5, 5, 5);
-        gbc.fill = GridBagConstraints.HORIZONTAL;
-
-        // Display friendly exercise names
         exerciseComboBox.setRenderer(new DefaultListCellRenderer() {
 
             @Override
@@ -153,85 +196,156 @@ public class FitnessView extends JFrame {
 
         int row = 0;
 
-        addRow(
-                formPanel, gbc, row++,
-                "Date (YYYY-MM-DD):", dateField
-        );
+        addRow(formPanel, gbc, row++,
+                "Date (YYYY-MM-DD):", dateField);
 
-        addRow(
-                formPanel, gbc, row++,
-                "Muscle Group:", muscleGroupComboBox
-        );
+        addRow(formPanel, gbc, row++,
+                "Muscle Group:", muscleGroupComboBox);
 
-        addRow(
-                formPanel, gbc, row++,
-                "Exercise:", exerciseComboBox
-        );
+        addRow(formPanel, gbc, row++,
+                "Exercise:", exerciseComboBox);
 
-        addRow(
-                formPanel, gbc, row++,
-                "Set Number:", setField
-        );
+        addRow(formPanel, gbc, row++,
+                "Set Number:", setField);
 
-        addRow(
-                formPanel, gbc, row++,
-                "Repetitions:", repetitionsField
-        );
+        addRow(formPanel, gbc, row++,
+                "Repetitions:", repetitionsField);
 
-        addRow(
-                formPanel, gbc, row++,
-                "Weight (blank = bodyweight):", weightField
-        );
+        addRow(formPanel, gbc, row++,
+                "Weight (blank = bodyweight):", weightField);
 
-        addRow(
-                formPanel, gbc, row++,
-                "Failure:", failureCheckBox
-        );
+        addRow(formPanel, gbc, row++,
+                "Failure:", failureCheckBox);
 
-        addRow(
-                formPanel, gbc, row++,
-                "Failure Set:", failureSetField
-        );
+        addRow(formPanel, gbc, row++,
+                "Failure Set:", failureSetField);
 
-        addRow(
-                formPanel, gbc, row++,
-                "Failure Repetition:", failureRepetitionField
-        );
+        addRow(formPanel, gbc, row++,
+                "Failure Repetition:", failureRepetitionField);
 
-        // Save button
-        gbc.gridx = 0;
-        gbc.gridy = row;
-        gbc.gridwidth = 2;
-        gbc.weightx = 1;
+        addButtonRow(formPanel, gbc, row, saveButton);
 
-        formPanel.add(saveButton, gbc);
-
-        // Add entry form to top
         mainPanel.add(formPanel, BorderLayout.NORTH);
 
-        // Today's entries section
         JPanel entriesPanel = new JPanel(new BorderLayout(5, 5));
 
         entriesPanel.setBorder(
                 BorderFactory.createTitledBorder("Today's Entries")
         );
 
-        // Table
-        JScrollPane scrollPane = new JScrollPane(entriesTable);
+        entriesPanel.add(
+                new JScrollPane(entriesTable),
+                BorderLayout.CENTER
+        );
 
-        entriesPanel.add(scrollPane, BorderLayout.CENTER);
-
-        // Refresh button
-        JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT));
+        JPanel buttonPanel = new JPanel(
+                new FlowLayout(FlowLayout.RIGHT)
+        );
 
         buttonPanel.add(refreshButton);
 
         entriesPanel.add(buttonPanel, BorderLayout.SOUTH);
 
-        // Add today's entries beneath the form
         mainPanel.add(entriesPanel, BorderLayout.CENTER);
 
-        add(mainPanel);
+        return mainPanel;
+    }
+
+    private JPanel createBodyCompositionPanel() {
+
+        JPanel mainPanel = new JPanel(new BorderLayout(10, 10));
+
+        mainPanel.setBorder(
+                BorderFactory.createEmptyBorder(10, 10, 10, 10)
+        );
+
+        JPanel formPanel = new JPanel(new GridBagLayout());
+
+        formPanel.setBorder(
+                BorderFactory.createTitledBorder(
+                        "New Body Composition Entry"
+                )
+        );
+
+        GridBagConstraints gbc = createGridConstraints();
+
+        int row = 0;
+
+        addRow(
+                formPanel,
+                gbc,
+                row++,
+                "Date (YYYY-MM-DD):",
+                bodyDateField
+        );
+
+        addRow(
+                formPanel,
+                gbc,
+                row++,
+                "Body Weight (lbs):",
+                bodyWeightField
+        );
+
+        addRow(
+                formPanel,
+                gbc,
+                row++,
+                "Body Fat (%):",
+                bodyFatField
+        );
+
+        addButtonRow(
+                formPanel,
+                gbc,
+                row,
+                saveBodyButton
+        );
+
+        mainPanel.add(formPanel, BorderLayout.NORTH);
+
+        JPanel historyPanel = new JPanel(
+                new BorderLayout(5, 5)
+        );
+
+        historyPanel.setBorder(
+                BorderFactory.createTitledBorder(
+                        "Body Composition - Last 14 Days"
+                )
+        );
+
+        historyPanel.add(
+                new JScrollPane(bodyTable),
+                BorderLayout.CENTER
+        );
+
+        JPanel buttonPanel = new JPanel(
+                new FlowLayout(FlowLayout.RIGHT)
+        );
+
+        buttonPanel.add(refreshBodyButton);
+
+        historyPanel.add(
+                buttonPanel,
+                BorderLayout.SOUTH
+        );
+
+        mainPanel.add(
+                historyPanel,
+                BorderLayout.CENTER
+        );
+
+        return mainPanel;
+    }
+
+    private GridBagConstraints createGridConstraints() {
+
+        GridBagConstraints gbc = new GridBagConstraints();
+
+        gbc.insets = new Insets(5, 5, 5, 5);
+        gbc.fill = GridBagConstraints.HORIZONTAL;
+
+        return gbc;
     }
 
     private void addRow(
@@ -255,6 +369,20 @@ public class FitnessView extends JFrame {
         panel.add(component, gbc);
     }
 
+    private void addButtonRow(
+            JPanel panel,
+            GridBagConstraints gbc,
+            int row,
+            JButton button) {
+
+        gbc.gridx = 0;
+        gbc.gridy = row;
+        gbc.gridwidth = 2;
+        gbc.weightx = 1;
+
+        panel.add(button, gbc);
+    }
+
     private void initializeListeners() {
 
         muscleGroupComboBox.addActionListener(
@@ -271,6 +399,14 @@ public class FitnessView extends JFrame {
 
         refreshButton.addActionListener(
                 e -> loadTodaysEntries()
+        );
+
+        saveBodyButton.addActionListener(
+                e -> saveBodyCompositionEntry()
+        );
+
+        refreshBodyButton.addActionListener(
+                e -> loadBodyCompositionEntries()
         );
     }
 
@@ -309,21 +445,13 @@ public class FitnessView extends JFrame {
 
         try {
 
-            // Parse workout date
             LocalDate localDate = LocalDate.parse(
                     dateField.getText().trim()
             );
 
-            Date date = Date.from(
-                    localDate.atStartOfDay(
-                            ZoneId.systemDefault()
-                    ).toInstant()
-            );
-
-            // Create workout entry
             SetEntry entry = new SetEntry();
 
-            entry.setDate(date);
+            entry.setDate(toDate(localDate));
 
             entry.setExercise(
                     (Exercise) exerciseComboBox.getSelectedItem()
@@ -337,16 +465,14 @@ public class FitnessView extends JFrame {
                     Integer.parseInt(repetitionsField.getText().trim())
             );
 
-            // Weight is optional for bodyweight exercises
             String weightInput = weightField.getText().trim();
 
-            Double weight = weightInput.isEmpty()
-                    ? null
-                    : Double.valueOf(weightInput);
+            entry.setWeight(
+                    weightInput.isEmpty()
+                            ? null
+                            : Double.valueOf(weightInput)
+            );
 
-            entry.setWeight(weight);
-
-            // Optional failure information
             if (failureCheckBox.isSelected()) {
 
                 Failure failure = new Failure();
@@ -366,21 +492,64 @@ public class FitnessView extends JFrame {
                 entry.setFailure(failure);
             }
 
-            // Service validates and saves the entry
-            fitnessService.saveEntry(entry);
+            fitnessService.saveSetEntry(entry);
 
-            // Prepare form for next entry
             resetFields();
 
-            // Refresh today's entries
             loadTodaysEntries();
 
-            // Success message
-            JOptionPane.showMessageDialog(
-                    this,
-                    "Workout entry saved successfully!",
-                    "Success",
-                    JOptionPane.INFORMATION_MESSAGE
+            showSuccess("Workout entry saved successfully!");
+
+        } catch (DateTimeParseException e) {
+
+            showError("Please enter a valid workout date.");
+
+        } catch (NumberFormatException e) {
+
+            showError("Please enter valid workout numbers.");
+
+        } catch (IllegalArgumentException e) {
+
+            showError(e.getMessage());
+
+        } catch (UncheckedIOException e) {
+
+            showError("Unable to save workout: " + e.getMessage());
+        }
+    }
+
+    private void saveBodyCompositionEntry() {
+
+        try {
+
+            LocalDate localDate = LocalDate.parse(
+                    bodyDateField.getText().trim()
+            );
+
+            Double weight = Double.valueOf(
+                    bodyWeightField.getText().trim()
+            );
+
+            Double bodyFat = Double.valueOf(
+                    bodyFatField.getText().trim()
+            );
+
+            BodyCompositionEntry entry =
+                    new BodyCompositionEntry();
+
+            entry.setDate(toDate(localDate));
+            entry.setWeightInLbs(weight);
+            entry.setBodyFatPercentage(bodyFat);
+
+            fitnessService.saveBodyCompositionEntry(entry);
+
+            loadBodyCompositionEntries();
+
+            bodyWeightField.setText("");
+            bodyFatField.setText("");
+
+            showSuccess(
+                    "Body composition entry saved successfully!"
             );
 
         } catch (DateTimeParseException e) {
@@ -392,7 +561,7 @@ public class FitnessView extends JFrame {
         } catch (NumberFormatException e) {
 
             showError(
-                    "Please enter valid numbers for sets, repetitions, and weight."
+                    "Please enter valid numbers for weight and body fat."
             );
 
         } catch (IllegalArgumentException e) {
@@ -402,7 +571,7 @@ public class FitnessView extends JFrame {
         } catch (UncheckedIOException e) {
 
             showError(
-                    "Unable to save workout: " + e.getMessage()
+                    "Unable to save body composition: " + e.getMessage()
             );
         }
     }
@@ -411,41 +580,36 @@ public class FitnessView extends JFrame {
 
         try {
 
-            List<SetEntry> entries = fitnessService.getEntries();
+            List<SetEntry> entries =
+                    fitnessService.getSetEntries();
 
             LocalDate today = LocalDate.now();
 
-            // Clear existing rows
             entriesTableModel.setRowCount(0);
 
             for (SetEntry entry : entries) {
 
-                LocalDate entryDate = entry.getDate()
-                        .toInstant()
-                        .atZone(ZoneId.systemDefault())
-                        .toLocalDate();
+                LocalDate entryDate = toLocalDate(
+                        entry.getDate()
+                );
 
-                // Only include today's workouts
                 if (!entryDate.equals(today)) {
                     continue;
                 }
 
-                // Friendly exercise name
-                String exercise = entry.getExercise().getName();
+                String exercise =
+                        entry.getExercise().getName();
 
-                // Weight formatting
                 String weight = entry.getWeight() == null
                         ? "Bodyweight"
                         : entry.getWeight() + " lbs";
 
-                // Failure formatting
                 String failure = entry.getFailure() == null
                         ? "No"
                         : "Yes (Rep " +
                         entry.getFailure().getRepetition() +
                           ")";
 
-                // Add row to table
                 entriesTableModel.addRow(new Object[]{
                         exercise,
                         entry.getSet(),
@@ -463,10 +627,67 @@ public class FitnessView extends JFrame {
         }
     }
 
-    private void resetFields() {
+    private void loadBodyCompositionEntries() {
 
-        // Keep date and exercise selected
-        // so the next set can be entered quickly.
+        try {
+
+            List<BodyCompositionEntry> entries =
+                    fitnessService.getBodyCompositionEntries();
+
+            LocalDate today = LocalDate.now();
+
+            LocalDate startDate = today.minusDays(13);
+
+            bodyTableModel.setRowCount(0);
+
+            entries.stream()
+                    .filter(entry -> {
+
+                        LocalDate date = toLocalDate(
+                                entry.getDate()
+                        );
+
+                        return !date.isBefore(startDate)
+                                && !date.isAfter(today);
+                    })
+                    .sorted((a, b) ->
+                            b.getDate().compareTo(a.getDate())
+                    )
+                    .forEach(entry -> {
+
+                        bodyTableModel.addRow(new Object[]{
+                                toLocalDate(entry.getDate()),
+                                entry.getWeightInLbs(),
+                                entry.getBodyFatPercentage()
+                        });
+                    });
+
+        } catch (Exception e) {
+
+            showError(
+                    "Unable to load body composition entries: "
+                            + e.getMessage()
+            );
+        }
+    }
+
+    private Date toDate(LocalDate date) {
+
+        return Date.from(
+                date.atStartOfDay(
+                        ZoneId.systemDefault()
+                ).toInstant()
+        );
+    }
+
+    private LocalDate toLocalDate(Date date) {
+
+        return date.toInstant()
+                .atZone(ZoneId.systemDefault())
+                .toLocalDate();
+    }
+
+    private void resetFields() {
 
         int currentSet = Integer.parseInt(
                 setField.getText().trim()
@@ -483,6 +704,16 @@ public class FitnessView extends JFrame {
         updateFailureFields();
 
         repetitionsField.requestFocusInWindow();
+    }
+
+    private void showSuccess(String message) {
+
+        JOptionPane.showMessageDialog(
+                this,
+                message,
+                "Success",
+                JOptionPane.INFORMATION_MESSAGE
+        );
     }
 
     private void showError(String message) {

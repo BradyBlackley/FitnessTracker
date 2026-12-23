@@ -3,6 +3,7 @@ package org.fitness.service;
 import org.fitness.mappers.ExerciseMapper;
 import org.fitness.models.Failure;
 import org.fitness.models.SetEntry;
+import org.fitness.models.health.BodyCompositionEntry;
 import org.fitness.repository.FitnessRepository;
 import org.fitness.repository.FitnessRepositoryImpl;
 
@@ -24,9 +25,9 @@ public class FitnessServiceImpl implements FitnessService {
     }
 
     @Override
-    public List<SetEntry> getEntries() {
+    public List<SetEntry> getSetEntries() {
 
-        List<SetEntry> entries = repository.getEntries();
+        List<SetEntry> entries = repository.getSetEntries();
 
         List<SetEntry> copies = new ArrayList<>();
 
@@ -38,14 +39,35 @@ public class FitnessServiceImpl implements FitnessService {
     }
 
     @Override
-    public void saveEntry(SetEntry entry) {
+    public void saveSetEntry(SetEntry entry) {
 
-        validateEntry(entry);
+        validateSetEntry(entry);
 
-        repository.saveEntry(copyEntry(entry));
+        repository.saveSetEntry(copyEntry(entry));
     }
 
-    private void validateEntry(SetEntry entry) {
+    @Override
+    public List<BodyCompositionEntry> getBodyCompositionEntries() {
+        List<BodyCompositionEntry> entries = repository.getBodyCompositionEntries();
+
+        List<BodyCompositionEntry> copies = new ArrayList<>();
+
+        for (BodyCompositionEntry entry : entries) {
+            copies.add(copyEntry(entry));
+        }
+
+        return copies;
+    }
+
+    @Override
+    public void saveBodyCompositionEntry(BodyCompositionEntry entry) {
+
+        validateBodyCompositionEntry(entry);
+
+        repository.saveBodyCompositionEntry(copyEntry(entry));
+    }
+
+    private void validateSetEntry(SetEntry entry) {
 
         if (entry == null) {
             throw new IllegalArgumentException(
@@ -95,6 +117,44 @@ public class FitnessServiceImpl implements FitnessService {
         }
 
         validateFailure(entry.getFailure());
+    }
+
+    private void validateBodyCompositionEntry(BodyCompositionEntry entry) {
+
+        if (entry == null) {
+            throw new IllegalArgumentException(
+                    "Set entry cannot be null."
+            );
+        }
+
+        if (entry.getDate() == null) {
+            throw new IllegalArgumentException(
+                    "Date is required."
+            );
+        }
+
+        if (entry.getWeightInLbs() == null
+                || entry.getWeightInLbs() <= 0) {
+
+            throw new IllegalArgumentException(
+                    "Weight in lbs must be greater than zero."
+            );
+        }
+
+        if (entry.getBodyFatPercentage() == null
+                || entry.getBodyFatPercentage() <= 0) {
+
+            throw new IllegalArgumentException(
+                    "Body fat percentage must be greater than 0%."
+            );
+        }
+
+        if (entry.getBodyFatPercentage() > 100) {
+
+            throw new IllegalArgumentException(
+                    "Body fat percentage must be less than 100%."
+            );
+        }
     }
 
     private void validateFailure(Failure failure) {
@@ -147,6 +207,19 @@ public class FitnessServiceImpl implements FitnessService {
 
             copy.setFailure(failure);
         }
+
+        return copy;
+    }
+
+    private BodyCompositionEntry copyEntry(BodyCompositionEntry original) {
+
+        BodyCompositionEntry copy = new BodyCompositionEntry();
+
+        copy.setDate(
+                new Date(original.getDate().getTime())
+        );
+        copy.setWeightInLbs(original.getWeightInLbs());
+        copy.setBodyFatPercentage(original.getBodyFatPercentage());
 
         return copy;
     }
