@@ -5,6 +5,7 @@ import org.apache.commons.csv.CSVParser;
 import org.apache.commons.csv.CSVPrinter;
 import org.apache.commons.csv.CSVRecord;
 
+import org.fitness.config.ApplicationProperties;
 import org.fitness.mappers.ExerciseMapper;
 import org.fitness.models.Failure;
 import org.fitness.models.SetEntry;
@@ -18,6 +19,7 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 
 import java.time.LocalDate;
@@ -31,6 +33,8 @@ public class FitnessRepositoryImpl implements FitnessRepository {
 
     private static final Path FITNESS_CSV_PATH = Path.of("fitness.csv");
     private static final Path BODY_COMPOSITION_CSV_PATH = Path.of("body-composition.csv");
+    private static final Path BACKUP_DIRECTORY =
+            ApplicationProperties.getBackupDirectory();
 
     private static final String[] FITNESS_HEADERS = {
             "date",
@@ -214,6 +218,8 @@ public class FitnessRepositoryImpl implements FitnessRepository {
                                 ? failure.getRepetition()
                                 : ""
                 );
+
+                backupCsv(FITNESS_CSV_PATH);
             }
 
         } catch (IOException e) {
@@ -319,12 +325,39 @@ public class FitnessRepositoryImpl implements FitnessRepository {
                         entry.getWeightInLbs(),
                         entry.getBodyFatPercentage()
                 );
+
+                backupCsv(BODY_COMPOSITION_CSV_PATH);
             }
 
         } catch (IOException e) {
 
             throw new UncheckedIOException(
                     "Failed to save body composition entry",
+                    e
+            );
+        }
+    }
+
+    private void backupCsv(Path source) {
+
+        try {
+
+            Files.createDirectories(BACKUP_DIRECTORY);
+
+            Path destination = BACKUP_DIRECTORY.resolve(
+                    source.getFileName()
+            );
+
+            Files.copy(
+                    source,
+                    destination,
+                    StandardCopyOption.REPLACE_EXISTING
+            );
+
+        } catch (IOException e) {
+
+            throw new UncheckedIOException(
+                    "Failed to back up CSV file: " + source,
                     e
             );
         }
