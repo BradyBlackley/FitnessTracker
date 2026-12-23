@@ -44,3 +44,6 @@ bin/
 
 # Ignore generated CSV files
 *.csv
+
+# Personal application configuration
+src/main/resources/application.properties
