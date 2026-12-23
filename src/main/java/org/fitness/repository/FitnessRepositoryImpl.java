@@ -218,8 +218,6 @@ public class FitnessRepositoryImpl implements FitnessRepository {
                                 ? failure.getRepetition()
                                 : ""
                 );
-
-                backupCsv(FITNESS_CSV_PATH);
             }
 
         } catch (IOException e) {
@@ -229,6 +227,7 @@ public class FitnessRepositoryImpl implements FitnessRepository {
                     e
             );
         }
+        backupCsv(FITNESS_CSV_PATH);
     }
 
     @Override
@@ -325,8 +324,6 @@ public class FitnessRepositoryImpl implements FitnessRepository {
                         entry.getWeightInLbs(),
                         entry.getBodyFatPercentage()
                 );
-
-                backupCsv(BODY_COMPOSITION_CSV_PATH);
             }
 
         } catch (IOException e) {
@@ -336,6 +333,7 @@ public class FitnessRepositoryImpl implements FitnessRepository {
                     e
             );
         }
+        backupCsv(BODY_COMPOSITION_CSV_PATH);
     }
 
     private void backupCsv(Path source) {
